@@ -5,8 +5,10 @@ const number = (value: number) =>
 
 export default function CalculationDetails({
   position,
+  showReviewWarning = true,
 }: {
   position: CalculationPositionResponse
+  showReviewWarning?: boolean
 }) {
   const conversions = [
     {
@@ -52,7 +54,9 @@ export default function CalculationDetails({
                   {value.high == null ? 'не указан' : number(value.high)}
                 </p>
               )}
-              {value.review_required && <p role="status">Оценка требует проверки специалистом</p>}
+              {showReviewWarning && value.review_required && (
+                <p role="status">Оценка требует проверки специалистом</p>
+              )}
               {!!value.limitations?.length && (
                 <ul>
                   {value.limitations.map((limitation, index) => (

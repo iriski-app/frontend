@@ -1,27 +1,27 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SubmitEvent } from 'react'
 import Header from '../components/layout/Header'
 import RiskExplanation from '../components/risk/RiskExplanation'
-import CalculationDetails from '../components/risk/CalculationDetails'
-import { instrumentAmount, missingParameters } from '../utils/instrument'
+import BasketCard from '../components/basket/BasketCard'
+import SidePicker from '../components/basket/SidePicker'
+import QuantityInput from '../components/deal/QuantityInput'
+import { formatDv01 } from '../utils/format'
 import { calculationError as formatCalculationError } from '../utils/calculationError'
 import { getInstrumentDetails } from '../api/instruments'
 import { calculateRisk } from '../api/riskCalculations'
+import { useMobileLayout } from '../hooks/useMobileLayout'
 import type { BasketItem, BasketState } from '../types/basket'
-import type { DealSide } from '../types/deal'
+import type { Deal, DealSide } from '../types/deal'
 import type { InstrumentDetails } from '../types/instrument'
 import { isReady, normalizeIsin } from '../utils/basket'
 import { isValidIsin } from '../utils/isin'
-import { isValidQuantity, MAX_QUANTITY, normalizeQuantityInput } from '../utils/quantity'
+import { isValidQuantity } from '../utils/quantity'
 
 interface BasketPageProps {
   state: BasketState
   onOpenHome: () => void
-  onAdd: (
-    deal: { isin: string; side: DealSide; quantity: number },
-    instrument: InstrumentDetails,
-  ) => boolean
-  onEdit: (id: string, change: { side: DealSide; quantity: number }) => void
+  onAdd: (deal: Deal, instrument: InstrumentDetails) => boolean
+  onEdit: (id: string, change: Pick<Deal, 'side' | 'quantity'>) => void
   onRefresh: (id: string, instrument: InstrumentDetails) => void
   onRemove: (id: string) => { item: BasketItem; index: number } | null
   onRestore: (item: BasketItem, index: number) => void
@@ -40,386 +40,6 @@ interface BasketPageProps {
 
 const EDIT_REQUIRED_MESSAGE = 'Сохраните изменения или нажмите «Отмена»'
 
-function money(value: number): string {
-  return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4 }).format(value)
-}
-
-function missingReason(item: BasketItem): string | null {
-  if (!isReady(item)) {
-    return `Расчёт недоступен: ${missingParameters(item.instrument)}`
-  }
-  return null
-}
-
-function SidePicker({
-  value,
-  onChange,
-  disabled = false,
-}: {
-  value: DealSide
-  onChange: (value: DealSide) => void
-  disabled?: boolean
-}) {
-  const [open, setOpen] = useState(false)
-  const id = useId()
-  const root = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    function closeOnOutside(event: PointerEvent) {
-      if (!root.current?.contains(event.target as Node)) setOpen(false)
-    }
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setOpen(false)
-        trigger.current?.focus()
-      }
-    }
-    document.addEventListener('pointerdown', closeOnOutside)
-    document.addEventListener('keydown', closeOnEscape)
-    return () => {
-      document.removeEventListener('pointerdown', closeOnOutside)
-      document.removeEventListener('keydown', closeOnEscape)
-    }
-  }, [open])
-
-  return (
-    <div className="basket-side-picker" ref={root}>
-      <button
-        ref={trigger}
-        type="button"
-        className="basket-side-picker__trigger"
-        aria-label="Направление сделки"
-        aria-expanded={open}
-        aria-controls={id}
-        disabled={disabled}
-        onClick={() => setOpen((current) => !current)}
-      >
-        {value === 'buy' ? 'Покупка' : 'Продажа'}
-        <span aria-hidden="true" className="basket-side-picker__arrow" />
-      </button>
-      {open && (
-        <div id={id} className="basket-side-picker__menu">
-          {(['buy', 'sell'] as const).map((option) => (
-            <button
-              key={option}
-              type="button"
-              className={
-                option === value
-                  ? 'basket-side-picker__option basket-side-picker__option--selected'
-                  : 'basket-side-picker__option'
-              }
-              aria-pressed={option === value}
-              onClick={() => {
-                onChange(option)
-                setOpen(false)
-                trigger.current?.focus()
-              }}
-            >
-              {option === 'buy' ? 'Покупка' : 'Продажа'}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function BasketCard({
-  item,
-  onEdit,
-  onRefresh,
-  onDelete,
-  editing,
-  editingOther,
-  editWarning,
-  onEditingChange,
-}: {
-  item: BasketItem
-  onEdit: BasketPageProps['onEdit']
-  onRefresh: BasketPageProps['onRefresh']
-  onDelete: () => void
-  editing: boolean
-  editingOther: boolean
-  editWarning: boolean
-  onEditingChange: (editing: boolean) => void
-}) {
-  const [side, setSide] = useState<DealSide>(item.deal.side)
-  const [quantity, setQuantity] = useState(String(item.deal.quantity))
-  const [refreshing, setRefreshing] = useState(false)
-  const [refreshError, setRefreshError] = useState('')
-  const details = item.instrument
-  const reason = missingReason(item)
-
-  function cancel() {
-    setSide(item.deal.side)
-    setQuantity(String(item.deal.quantity))
-    onEditingChange(false)
-  }
-
-  function save() {
-    if (!isValidQuantity(quantity)) return
-    onEdit(item.id, { side, quantity: Number(quantity) })
-    onEditingChange(false)
-  }
-
-  async function refresh() {
-    setRefreshing(true)
-    setRefreshError('')
-    try {
-      const updated = await getInstrumentDetails(item.deal.isin)
-      if (!updated) throw new Error('instrument_not_found')
-      onRefresh(item.id, updated)
-    } catch {
-      setRefreshError('Не удалось обновить данные бумаги')
-    } finally {
-      setRefreshing(false)
-    }
-  }
-
-  return (
-    <article className="basket-card" aria-label={details.name}>
-      <div className="basket-card__top">
-        <div className="basket-card__heading">
-          <h2>{details.name}</h2>
-          <button
-            type="button"
-            className="basket-card__edit-button"
-            aria-label={`Редактировать ${details.name}`}
-            onClick={() => onEditingChange(true)}
-            disabled={editing || editingOther}
-          >
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
-              <path
-                d="m4 20 4.5-1 10.7-10.7a2 2 0 0 0-2.8-2.8L5.7 16.2 4 20Z"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-              <path d="m14.8 6.8 2.8 2.8" stroke="currentColor" strokeWidth="2" />
-            </svg>
-          </button>
-        </div>
-        <span>{item.deal.isin}</span>
-      </div>
-      <button
-        type="button"
-        className="basket-card__delete-button"
-        aria-label={`Удалить ${details.name}`}
-        onClick={onDelete}
-      >
-        <img src="/trash.svg" alt="" />
-      </button>
-      <dl className="basket-card__details">
-        <div>
-          <dt>Эмитент</dt>
-          <dd>{details.issuer_name || 'Нет данных'}</dd>
-        </div>
-        <div>
-          <dt>Цена бумаги</dt>
-          <dd>
-            {instrumentAmount(
-              details.price_clean,
-              details.price_currency === undefined ? details.currency : details.price_currency,
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>Тип бумаги</dt>
-          <dd>{details.instrument_type || 'Нет данных'}</dd>
-        </div>
-        <div>
-          <dt>Дата погашения</dt>
-          <dd>{details.maturity_date || 'Нет данных'}</dd>
-        </div>
-        <div>
-          <dt>Источник рыночных данных</dt>
-          <dd>{details.source || 'Нет данных'}</dd>
-        </div>
-        <div>
-          <dt>Дата торгов</dt>
-          <dd>{details.trade_date || 'Нет данных'}</dd>
-        </div>
-        <div>
-          <dt>Валюта</dt>
-          <dd>{details.currency || 'Нет данных'}</dd>
-        </div>
-        <div>
-          <dt>Номинал</dt>
-          <dd>
-            {details.face_value === null
-              ? 'Нет данных'
-              : `${money(details.face_value)} ${details.currency ?? ''}`}
-          </dd>
-        </div>
-        <div>
-          <dt>Тип купона</dt>
-          <dd>{details.coupon_type || 'Нет данных'}</dd>
-        </div>
-        <div>
-          <dt>Частота купона</dt>
-          <dd>{details.coupon_freq === null ? 'Нет данных' : money(details.coupon_freq)}</dd>
-        </div>
-        <div>
-          <dt>Купонная ставка</dt>
-          <dd>{details.coupon_rate === null ? 'Нет данных' : money(details.coupon_rate)}</dd>
-        </div>
-        <div>
-          <dt>Тип цены</dt>
-          <dd>{details.price_type || 'Нет данных'}</dd>
-        </div>
-        <div>
-          <dt>Накопленный купонный доход</dt>
-          <dd>
-            {instrumentAmount(
-              details.accrued_int,
-              details.accrued_int_currency === undefined
-                ? details.currency
-                : details.accrued_int_currency,
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>Модифицированная дюрация</dt>
-          <dd>{details.duration_mod === null ? 'Нет данных' : money(details.duration_mod)}</dd>
-        </div>
-        <div>
-          <dt>Выпуклость</dt>
-          <dd>{details.convexity === null ? 'Нет данных' : money(details.convexity)}</dd>
-        </div>
-        <div>
-          <dt>Доходность к погашению</dt>
-          <dd>{details.ytm === null ? 'Нет данных' : money(details.ytm)}</dd>
-        </div>
-        <div>
-          <dt>Данные загружены</dt>
-          <dd>
-            {details.loaded_at ? new Date(details.loaded_at).toLocaleString('ru-RU') : 'Нет данных'}
-          </dd>
-        </div>
-      </dl>
-      <button
-        type="button"
-        className={`basket-card__refresh ${refreshing ? 'basket-card__refresh--loading' : ''}`}
-        onClick={refresh}
-        disabled={refreshing}
-      >
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path
-            d="M20 11a8 8 0 1 0-2.4 6.6"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-          <path
-            d="M20 5v6h-6"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-        <span>{refreshing ? 'Обновляем…' : 'Обновить данные'}</span>
-      </button>
-      {refreshError && <p role="alert">{refreshError}</p>}
-      <div className="basket-card__trade-row">
-        {editing ? (
-          <div className="basket-card__edit">
-            <div className="basket-form__field">
-              <label htmlFor={`quantity-${item.id}`}>Количество бумаг</label>
-              <div className="deal-form__stepper">
-                <button
-                  type="button"
-                  className="deal-form__stepper-button"
-                  aria-label={`Уменьшить количество для ${details.name}`}
-                  disabled={quantity === '1'}
-                  onClick={() => setQuantity(String(Math.max(1, Number(quantity) - 1 || 1)))}
-                >
-                  −
-                </button>
-                <input
-                  id={`quantity-${item.id}`}
-                  inputMode="numeric"
-                  value={quantity}
-                  onChange={(event) => {
-                    if (/^\d*$/.test(event.target.value))
-                      setQuantity(normalizeQuantityInput(event.target.value))
-                  }}
-                  aria-invalid={!isValidQuantity(quantity)}
-                />
-                <button
-                  type="button"
-                  className="deal-form__stepper-button"
-                  aria-label={`Увеличить количество для ${details.name}`}
-                  disabled={quantity === String(MAX_QUANTITY)}
-                  onClick={() =>
-                    setQuantity(String(Math.min(MAX_QUANTITY, Number(quantity) + 1 || 1)))
-                  }
-                >
-                  +
-                </button>
-              </div>
-            </div>
-            <div className="basket-form__field">
-              <span className="basket-form__label">Направление:</span>
-              <SidePicker value={side} onChange={setSide} />
-            </div>
-            <div className="basket-card__edit-actions">
-              <button type="button" onClick={save} disabled={!isValidQuantity(quantity)}>
-                Сохранить
-              </button>
-              <button type="button" onClick={cancel}>
-                Отмена
-              </button>
-            </div>
-            {!isValidQuantity(quantity) && (
-              <p className="basket-form__error" role="alert">
-                Укажите положительное целое число
-              </p>
-            )}
-          </div>
-        ) : (
-          <p className="basket-card__deal">
-            {item.deal.side === 'buy' ? 'Покупка' : 'Продажа'} · {item.deal.quantity} бумаг
-          </p>
-        )}
-        {!reason && item.positionResult?.dv01 != null && (
-          <p
-            className={`basket-card__result ${item.positionResult.dv01 < 0 ? 'basket-card__result--negative' : ''}`}
-          >
-            Результат: {item.positionResult.dv01 >= 0 ? '+' : ''}
-            {money(item.positionResult.dv01)} ₽/bp
-            {item.positionResult.market_date &&
-              item.positionResult.market_date.slice(0, 10) !== details.trade_date?.slice(0, 10) && (
-                <small className="basket-card__result-date">
-                  Расчёт по данным от {item.positionResult.market_date}
-                </small>
-              )}
-          </p>
-        )}
-      </div>
-      {details.calculation_status === 'estimate_possible' && !reason && (
-        <p className="basket-card__warning" role="status">
-          Возможен расчёт с оценкой ML. Недостающие метрики будут восстановлены моделью, если оценка
-          доступна.
-        </p>
-      )}
-      {!reason && item.positionResult && <CalculationDetails position={item.positionResult} />}
-      {reason && (
-        <p className="basket-card__warning" role="status">
-          {reason}
-        </p>
-      )}
-      {editWarning && (
-        <p className="basket-card__edit-warning" role="alert">
-          {EDIT_REQUIRED_MESSAGE}
-        </p>
-      )}
-    </article>
-  )
-}
-
 function BasketPage({
   state,
   onOpenHome,
@@ -433,6 +53,7 @@ function BasketPage({
   applyFreshInstruments,
   finishCalculation,
 }: BasketPageProps) {
+  const mobile = useMobileLayout()
   const [isin, setIsin] = useState('')
   const [side, setSide] = useState<DealSide>('buy')
   const [quantity, setQuantity] = useState('1')
@@ -448,13 +69,36 @@ function BasketPage({
   const cancelClearRef = useRef<HTMLButtonElement>(null)
   const confirmClearRef = useRef<HTMLButtonElement>(null)
   const calculationRun = useRef(0)
+  const searchRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const resultRef = useRef<HTMLDivElement>(null)
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const ready = state.items.filter(isReady)
-  const visibleItems = state.items.filter((item) =>
-    item.deal.isin.includes(searchIsin.trim().toUpperCase()),
-  )
+  const searchQuery = searchIsin.trim().toUpperCase()
+  const visibleItems = state.items.filter((item) => item.deal.isin.includes(searchQuery))
+
+  const closeSearch = useCallback(() => {
+    setSearchOpen(false)
+    setSearchIsin('')
+  }, [])
+
+  function discardEditForSearch() {
+    setEditingId(null)
+    setCalculationError((error) => (error === EDIT_REQUIRED_MESSAGE ? '' : error))
+  }
+
+  useEffect(() => {
+    if (!searchOpen || searchQuery) return
+
+    function onOutsideClick(event: MouseEvent) {
+      if (event.target instanceof Node && !searchRef.current?.contains(event.target)) {
+        closeSearch()
+      }
+    }
+
+    document.addEventListener('click', onOutsideClick)
+    return () => document.removeEventListener('click', onOutsideClick)
+  }, [searchOpen, searchQuery, closeSearch])
 
   useEffect(
     () => () => {
@@ -488,7 +132,7 @@ function BasketPage({
     for (const timer of timers.current.values()) clearTimeout(timer)
     timers.current.clear()
     setRemoved([])
-    setSearchIsin('')
+    closeSearch()
     setEditingId(null)
     setCalculationError('')
     onClear()
@@ -559,7 +203,6 @@ function BasketPage({
 
   async function calculate() {
     if (editingId) {
-      setSearchIsin('')
       setCalculationError(EDIT_REQUIRED_MESSAGE)
       return
     }
@@ -625,7 +268,9 @@ function BasketPage({
   return (
     <>
       <Header count={state.items.length} onOpenHome={onOpenHome} />
-      <main className="basket-page">
+      <main
+        className={`basket-page${state.items.length > 0 && !state.total ? ' basket-page--awaiting-result' : ''}`}
+      >
         {import.meta.env.VITE_USE_MOCK_API === 'true' && (
           <p className="basket-page__notice" role="status">
             Демонстрационный режим: показаны тестовые данные и расчёты
@@ -666,13 +311,17 @@ function BasketPage({
           </div>
         )}
         {state.items.length > 0 && (
-          <div className={`basket-page__search ${searchOpen ? 'basket-page__search--open' : ''}`}>
+          <div
+            ref={searchRef}
+            className={`basket-page__search ${searchOpen ? 'basket-page__search--open' : ''}`}
+          >
             <button
               type="button"
               className="basket-page__search-toggle"
               aria-label="Открыть поиск по ISIN"
               aria-expanded={searchOpen}
               onClick={() => {
+                if (!searchOpen) discardEditForSearch()
                 setSearchOpen(true)
                 window.scrollTo({ top: 0, behavior: 'smooth' })
                 requestAnimationFrame(() => searchInputRef.current?.focus({ preventScroll: true }))
@@ -692,7 +341,10 @@ function BasketPage({
               ref={searchInputRef}
               type="search"
               value={searchIsin}
-              onChange={(event) => setSearchIsin(event.target.value.toUpperCase())}
+              onChange={(event) => {
+                discardEditForSearch()
+                setSearchIsin(event.target.value.toUpperCase())
+              }}
               placeholder="Поиск по ISIN в корзине"
               aria-label="Поиск по ISIN в корзине"
               tabIndex={searchOpen ? 0 : -1}
@@ -702,10 +354,7 @@ function BasketPage({
                 type="button"
                 className="basket-page__search-close"
                 aria-label="Закрыть поиск"
-                onClick={() => {
-                  setSearchOpen(false)
-                  setSearchIsin('')
-                }}
+                onClick={closeSearch}
               >
                 ×
               </button>
@@ -734,38 +383,12 @@ function BasketPage({
           </div>
           <div className="basket-form__field">
             <label htmlFor="basket-quantity">Количество бумаг</label>
-            <div className="deal-form__stepper">
-              <button
-                type="button"
-                className="deal-form__stepper-button"
-                aria-label="Уменьшить количество бумаг"
-                disabled={adding || quantity === '1'}
-                onClick={() => setQuantity(String(Math.max(1, Number(quantity) - 1 || 1)))}
-              >
-                −
-              </button>
-              <input
-                id="basket-quantity"
-                inputMode="numeric"
-                value={quantity}
-                disabled={adding}
-                onChange={(event) => {
-                  if (/^\d*$/.test(event.target.value))
-                    setQuantity(normalizeQuantityInput(event.target.value))
-                }}
-              />
-              <button
-                type="button"
-                className="deal-form__stepper-button"
-                aria-label="Увеличить количество бумаг"
-                disabled={adding || quantity === String(MAX_QUANTITY)}
-                onClick={() =>
-                  setQuantity(String(Math.min(MAX_QUANTITY, Number(quantity) + 1 || 1)))
-                }
-              >
-                +
-              </button>
-            </div>
+            <QuantityInput
+              id="basket-quantity"
+              value={quantity}
+              onChange={setQuantity}
+              disabled={adding}
+            />
           </div>
           <button type="submit" disabled={adding}>
             {adding ? 'Загрузка...' : 'Добавить'}
@@ -789,9 +412,14 @@ function BasketPage({
                 onEdit={onEdit}
                 onRefresh={onRefresh}
                 onDelete={() => remove(item.id)}
+                mobile={mobile}
                 editing={editingId === item.id}
                 editingOther={editingId !== null && editingId !== item.id}
-                editWarning={editingId === item.id && calculationError === EDIT_REQUIRED_MESSAGE}
+                editWarning={
+                  editingId === item.id && calculationError === EDIT_REQUIRED_MESSAGE
+                    ? EDIT_REQUIRED_MESSAGE
+                    : ''
+                }
                 onEditingChange={(editing) => {
                   setEditingId(editing ? item.id : null)
                   setCalculationError('')
@@ -826,13 +454,20 @@ function BasketPage({
             итог
           </p>
         )}
-        <div className="basket-page__summary">
+        <div className="basket-page__summary" ref={mobile ? resultRef : undefined}>
+          <button
+            type="button"
+            className="basket-page__calculate-button"
+            aria-label={calculating ? 'Обновление и расчёт...' : 'Рассчитать'}
+            onClick={calculate}
+            disabled={state.items.length === 0 || calculating}
+          >
+            <span>{calculating ? 'Обновление и расчёт...' : 'Рассчитать'}</span>
+            {!calculating && <small aria-hidden="true">Данные бумаг обновятся автоматически</small>}
+          </button>
           {state.total && (
-            <div className="basket-page__total" ref={resultRef}>
-              <p>
-                Итог: {state.total.value >= 0 ? '+' : ''}
-                {money(state.total.value)} ₽/bp
-              </p>
+            <div className="basket-page__total" ref={mobile ? undefined : resultRef}>
+              <p>Итог: {formatDv01(state.total.value, mobile)}</p>
               <small>
                 Сохранённый расчёт · Рассчитано {state.total.included} из {state.total.total}{' '}
                 позиций · {new Date(state.total.calculatedAt).toLocaleString('ru-RU')}
@@ -864,16 +499,6 @@ function BasketPage({
               />
             </section>
           )}
-          <button
-            type="button"
-            className="basket-page__calculate-button"
-            aria-label={calculating ? 'Обновление и расчёт...' : 'Рассчитать'}
-            onClick={calculate}
-            disabled={state.items.length === 0 || calculating}
-          >
-            <span>{calculating ? 'Обновление и расчёт...' : 'Рассчитать'}</span>
-            {!calculating && <small aria-hidden="true">Данные бумаг обновятся автоматически</small>}
-          </button>
         </div>
       </main>
     </>

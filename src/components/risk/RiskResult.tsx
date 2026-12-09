@@ -1,20 +1,11 @@
 import type { RiskCalculationResponse } from '../../types/risk'
+import { formatNumber } from '../../utils/format'
 import RiskExplanation from './RiskExplanation'
 import StressScenario from './StressScenario'
 import CalculationDetails from './CalculationDetails'
 
 interface RiskResultProps {
   result: RiskCalculationResponse
-}
-
-function formatDV01(value: number | null): string {
-  if (value === null) {
-    return 'Нет данных'
-  }
-
-  return new Intl.NumberFormat('ru-RU', {
-    maximumFractionDigits: 4,
-  }).format(value)
 }
 
 function RiskResult({ result }: RiskResultProps) {
@@ -38,7 +29,7 @@ function RiskResult({ result }: RiskResultProps) {
         <span className="risk-result__metric-label">DV01 сделки</span>
 
         <strong className="risk-result__metric-value">
-          {formatDV01(result.total_dv01_rub)}
+          {result.total_dv01_rub === null ? 'Нет данных' : formatNumber(result.total_dv01_rub)}
           {result.total_dv01_rub !== null && <span className="risk-result__currency"> ₽</span>}
         </strong>
       </div>

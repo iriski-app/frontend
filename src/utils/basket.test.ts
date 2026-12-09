@@ -63,6 +63,7 @@ describe('корзина', () => {
         total: 1,
       },
     }
+    expect(editItem(calculated, state.items[0].id, { side: 'buy', quantity: 2 })).toBe(calculated)
     const edited = editItem(calculated, state.items[0].id, { side: 'sell', quantity: 3 })
     expect(edited.total).toBeNull()
     expect(edited.items[0].positionResult).toBeNull()

@@ -465,12 +465,29 @@ button.site-header__brand {
   font-size: 18px;
   font-weight: 600;
 }
-.basket-card__trade-row {
+.basket-card__parameters {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.basket-card__parameters > .basket-card__edit {
+  width: 100%;
+  min-width: 0;
+}
+.basket-card__trade-row,
+.basket-card__calculation-row {
+  display: flex;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px 24px;
+}
+.basket-card__trade-row {
+  align-items: baseline;
+}
+.basket-card__calculation-row {
+  align-items: center;
+  row-gap: 8px;
 }
 .basket-card__trade-row:has(.basket-card__edit) {
   display: block;
@@ -481,7 +498,7 @@ button.site-header__brand {
   justify-content: center;
   gap: 9px;
   min-height: 42px;
-  margin: 0 0 14px;
+  margin: 0;
   padding: 8px 16px;
   border: 0;
   border-radius: 50px;
@@ -545,6 +562,9 @@ button.site-header__brand {
   font-size: 20px;
   font-weight: 700;
 }
+.basket-card__calculation-row > .basket-card__result {
+  margin-inline-start: auto;
+}
 .basket-card__result--negative {
   color: #a3222c;
 }
@@ -554,6 +574,14 @@ button.site-header__brand {
   color: #544b5e;
   font-size: 13px;
   font-weight: 400;
+}
+.basket-card > .calculation-details:not(:empty) {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+.basket-card > .calculation-details > p {
+  margin: 0;
 }
 .basket-page__notice {
   font-size: 15px;
@@ -639,6 +667,9 @@ button.site-header__brand {
   margin: 0;
   font-size: 15px;
 }
+.basket-page__explanation > .risk-explanation {
+  margin-top: 12px;
+}
 .basket-page__summary > button {
   position: fixed;
   z-index: 10;
@@ -681,49 +712,5 @@ button.site-header__brand {
   }
   .basket-card__edit {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 700px) {
-  .site-header {
-    min-height: 70px;
-  }
-  .site-header__title {
-    font-size: 17px;
-  }
-  .basket-card__details {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .basket-add,
-  .basket-card__edit {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 450px) {
-  .site-header__brand {
-    width: 120px;
-    height: 48px;
-  }
-  .basket-card__details {
-    grid-template-columns: 1fr;
-  }
-  .basket-card__top h2 {
-    font-size: 18px;
-  }
-  .basket-card {
-    padding-right: 76px;
-  }
-  .basket-page__total {
-    padding-right: 0;
-  }
-  .basket-card__delete-button {
-    right: 12px;
-  }
-  .basket-page__undo-stack {
-    bottom: 120px;
-  }
-  .basket-page__undo {
-    white-space: normal;
   }
 }

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import type { SubmitEvent } from 'react'
 import type { Deal, DealSide } from '../../types/deal'
 import { isValidIsin } from '../../utils/isin'
-import { isValidQuantity, MAX_QUANTITY, normalizeQuantityInput } from '../../utils/quantity'
+import { isValidQuantity, normalizeQuantityInput } from '../../utils/quantity'
+import QuantityInput from './QuantityInput'
 
 interface DealFormProps {
   onCalculate: (deal: Deal) => void
@@ -86,28 +87,7 @@ function DealForm({
   }
 
   function handleQuantityChange(value: string) {
-    if (value === '' || /^\d+$/.test(value)) {
-      setQuantity(normalizeQuantityInput(value))
-      onDealChange()
-    }
-  }
-
-  function decreaseQuantity() {
-    const current = Number(quantity)
-    const next = Number.isSafeInteger(current) && current > 1 ? current - 1 : 1
-
-    setQuantity(String(next))
-    setQuantityTouched(true)
-    onDealChange()
-  }
-
-  function increaseQuantity() {
-    const current = Number(quantity)
-    const next =
-      Number.isSafeInteger(current) && current >= 1 ? Math.min(MAX_QUANTITY, current + 1) : 1
-
-    setQuantity(String(next))
-    setQuantityTouched(true)
+    setQuantity(value)
     onDealChange()
   }
 
@@ -166,46 +146,18 @@ function DealForm({
         <div className="deal-form__input-row deal-form__input-row--quantity">
           <label htmlFor="deal-quantity">Количество облигаций:</label>
 
-          <div
-            className={`deal-form__stepper ${
-              quantityTouched && !validQuantity ? 'deal-form__stepper--invalid' : ''
-            }`}
-          >
-            <button
-              type="button"
-              className="deal-form__stepper-button"
-              aria-label="Уменьшить количество облигаций"
-              disabled={quantity === '1'}
-              onClick={decreaseQuantity}
-            >
-              −
-            </button>
-
-            <input
-              id="deal-quantity"
-              name="quantity"
-              type="text"
-              inputMode="numeric"
-              value={quantity}
-              placeholder="1"
-              aria-invalid={quantityTouched && !validQuantity}
-              aria-describedby={
-                quantityTouched && !validQuantity ? 'deal-quantity-error' : 'deal-quantity-hint'
-              }
-              onChange={(event) => handleQuantityChange(event.target.value)}
-              onBlur={() => setQuantityTouched(true)}
-            />
-
-            <button
-              type="button"
-              className="deal-form__stepper-button"
-              aria-label="Увеличить количество облигаций"
-              disabled={quantity === String(MAX_QUANTITY)}
-              onClick={increaseQuantity}
-            >
-              +
-            </button>
-          </div>
+          <QuantityInput
+            id="deal-quantity"
+            value={quantity}
+            onChange={handleQuantityChange}
+            labelSuffix="облигаций"
+            placeholder="1"
+            invalid={quantityTouched && !validQuantity}
+            describedBy={
+              quantityTouched && !validQuantity ? 'deal-quantity-error' : 'deal-quantity-hint'
+            }
+            onTouch={() => setQuantityTouched(true)}
+          />
         </div>
 
         <p className="deal-form__hint" id="deal-quantity-hint">

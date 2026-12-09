@@ -1,0 +1,335 @@
+@media (max-width: 700px), (max-width: 1000px) and (pointer: coarse) {
+  html {
+    scrollbar-gutter: auto;
+  }
+  body {
+    min-width: 0;
+  }
+  .site-header {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 8px;
+    min-height: 70px;
+    padding-block: 10px;
+  }
+  .site-header__brand {
+    width: min(100%, 120px);
+    height: 52px;
+  }
+  .site-header__brand img {
+    object-fit: contain;
+  }
+  .site-header__title {
+    font-size: clamp(14px, 3.5vw, 18px);
+    text-align: center;
+  }
+  .site-header__basket {
+    width: min(100%, 48px);
+    height: 48px;
+  }
+  .site-header__basket img {
+    width: min(100%, 36px);
+    height: 36px;
+  }
+
+  .home-page {
+    min-height: calc(100vh - 70px);
+    padding: 18px clamp(12px, 4vw, 24px) calc(24px + env(safe-area-inset-bottom));
+  }
+  .home-page__title {
+    margin-bottom: 16px;
+    font-size: clamp(20px, 5vw, 28px);
+  }
+  .home-page__layout {
+    gap: 16px;
+  }
+  .home-page__divider {
+    width: 100%;
+    margin: 4px 0;
+    border: 0;
+    border-top: 1px solid #d1bde2;
+  }
+  .home-page__panel {
+    padding: clamp(14px, 4vw, 22px);
+    border-radius: 18px;
+    overflow-wrap: anywhere;
+  }
+  .home-page__panel h2 {
+    margin-bottom: 12px;
+  }
+  .home-page__panel--risk > :last-child {
+    margin-bottom: 0;
+  }
+  .home-page__instrument .instrument-info {
+    margin-top: 0;
+  }
+  .home-page__instrument .instrument-info__list {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  }
+  .home-page__deal-actions {
+    padding-top: 16px;
+  }
+  .home-page__calculate-button {
+    min-height: 48px;
+    padding-inline: 12px;
+    font-size: 14px;
+  }
+  .home-page .deal-form {
+    gap: 14px;
+  }
+  .home-page .deal-form__input-row--quantity,
+  .home-page .deal-form__input-row--side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-page .deal-form__input-row > input {
+    font-size: 16px;
+  }
+  .home-page .deal-form__segmented {
+    width: 100%;
+    height: 48px;
+  }
+  .home-page .deal-form__segment {
+    font-size: 13px;
+  }
+  .home-page .deal-form__hint,
+  .home-page .deal-form__error {
+    margin-left: 0;
+  }
+  .home-page .risk-result__metric {
+    gap: 8px;
+    min-height: 0;
+    padding: 16px;
+  }
+  .home-page .risk-result__explanation {
+    margin-top: 16px;
+    padding: 14px;
+  }
+  .risk-explanation {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .risk-explanation button {
+    width: 100%;
+    padding-inline: 14px;
+  }
+
+  .basket-page {
+    --basket-inline-padding: clamp(12px, 4vw, 24px);
+    --basket-bottom-inset: calc(12px + env(safe-area-inset-bottom));
+    --basket-calculate-space: 80px;
+    min-height: calc(100vh - 70px);
+    padding: 16px var(--basket-inline-padding) calc(24px + env(safe-area-inset-bottom));
+  }
+  .basket-page--awaiting-result {
+    padding-bottom: calc(var(--basket-calculate-space) + var(--basket-bottom-inset));
+  }
+  .basket-page__count-row,
+  .basket-page__search,
+  .basket-add {
+    margin-bottom: 16px;
+  }
+  .basket-page__count {
+    font-size: clamp(16px, 4vw, 20px);
+  }
+  .basket-page__clear {
+    width: 100%;
+  }
+  .basket-page__search {
+    height: 46px;
+    margin-inline: 0;
+  }
+  .basket-page__search:not(.basket-page__search--open) {
+    width: 46px;
+  }
+  .basket-page__search-toggle,
+  .basket-page__search-close {
+    width: 46px;
+    height: 46px;
+  }
+  .basket-page__list {
+    gap: 12px;
+  }
+  .basket-add,
+  .basket-card,
+  .basket-page__explanation {
+    padding: clamp(14px, 4vw, 22px);
+    border-radius: 18px;
+  }
+  .basket-add h2,
+  .basket-page__explanation h2 {
+    font-size: 18px;
+  }
+  .basket-card__trade-row {
+    gap: 6px 16px;
+  }
+  .basket-card {
+    overflow-wrap: anywhere;
+  }
+  .basket-card__top {
+    gap: 4px;
+    margin-bottom: 12px;
+  }
+  .basket-card__heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(2, 44px);
+    align-items: start;
+    gap: 4px;
+  }
+  .basket-card__top h2 {
+    font-size: clamp(16px, 3.5vw, 20px);
+  }
+  .basket-card__edit-button,
+  .basket-card__delete-button {
+    position: static;
+    width: 44px;
+    height: 44px;
+    transform: none;
+  }
+  .basket-card__delete-button img {
+    width: 34px;
+    height: 34px;
+  }
+  .basket-card__deal,
+  .basket-card__result {
+    font-size: 16px;
+  }
+  .basket-card__result {
+    text-align: start;
+  }
+  .basket-card__edit + .basket-card__result {
+    margin-top: 12px;
+  }
+  .basket-card__status,
+  .basket-card__metric,
+  .basket-card__warning {
+    margin: 8px 0 0;
+    font-size: 13px;
+  }
+  .basket-card__status,
+  .basket-card__metric {
+    color: #544b5e;
+  }
+  .basket-card__disclosure {
+    margin-top: 12px;
+    border-top: 1px solid #c8bbd4;
+  }
+  .basket-card__disclosure > summary {
+    width: fit-content;
+    min-height: 44px;
+    padding-block: 12px;
+    color: #44306c;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .basket-card__details {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    margin: 4px 0 16px;
+  }
+  .basket-card__refresh {
+    min-height: 44px;
+    width: 100%;
+  }
+  .basket-add,
+  .basket-card__edit {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .basket-form__field .deal-form__stepper,
+  .home-page .deal-form__stepper {
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    width: 100%;
+  }
+  .basket-form__field .deal-form__stepper-button,
+  .home-page .deal-form__stepper-button {
+    width: 44px;
+    height: 44px;
+  }
+  .basket-form__field .deal-form__stepper input,
+  .home-page .deal-form__stepper input {
+    width: 100%;
+    font-size: 16px;
+  }
+  .basket-card__edit-actions button {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+  .basket-page__summary {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    gap: 16px;
+    margin-top: 16px;
+    scroll-margin-top: 12px;
+    overflow-wrap: anywhere;
+  }
+  .basket-page__total {
+    padding-right: 0;
+    text-align: start;
+  }
+  .basket-page__total p {
+    font-size: clamp(18px, 5vw, 24px);
+  }
+  .basket-page__summary > button {
+    position: static;
+    width: 100%;
+    min-height: 58px;
+    transform: none;
+    font-size: 18px;
+  }
+  .basket-page--awaiting-result .basket-page__calculate-button {
+    position: fixed;
+    inset-inline: var(--basket-inline-padding);
+    bottom: var(--basket-bottom-inset);
+    width: auto;
+  }
+  .basket-page__undo-stack {
+    bottom: var(--basket-bottom-inset);
+    width: min(420px, calc(100% - 2 * var(--basket-inline-padding)));
+    max-width: none;
+    max-height: 50dvh;
+    overflow-y: auto;
+  }
+  .basket-page--awaiting-result .basket-page__undo-stack {
+    bottom: calc(var(--basket-calculate-space) + var(--basket-bottom-inset));
+  }
+  .basket-page__undo {
+    gap: 8px;
+    padding: 10px 12px;
+    border-color: #b29ace;
+    border-radius: 24px;
+    background: #e2d2f3;
+    color: #33234e;
+    white-space: normal;
+  }
+  .basket-page__undo > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .basket-page__undo button {
+    flex: none;
+    min-height: 44px;
+    background-color: #684984;
+    color: #fff;
+  }
+  .basket-page__undo .basket-page__undo-close {
+    width: 44px;
+    height: 44px;
+  }
+  .basket-page__dialog {
+    max-height: calc(100dvh - 40px);
+    overflow: auto;
+    padding: clamp(16px, 5vw, 24px);
+  }
+  .basket-page__dialog-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 20px;
+  }
+  .basket-page__dialog-actions button {
+    min-width: 0;
+    padding-inline: 8px;
+    font-size: clamp(12px, 3.8vw, 15px);
+    overflow-wrap: anywhere;
+  }
+}

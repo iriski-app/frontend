@@ -1,4 +1,5 @@
 import type { InstrumentDetails } from '../types/instrument'
+import { formatNumber } from './format'
 
 const parameterNames: Record<string, string> = {
   price_clean: 'чистая цена',
@@ -50,5 +51,18 @@ export function instrumentAmount(
   currency: string | null | undefined,
 ): string {
   if (value === null) return 'Нет данных'
-  return `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4 }).format(value)} ${currency ?? '(валюта не указана)'}`
+  return `${formatNumber(value)} ${currency ?? '(валюта не указана)'}`
+}
+
+export function formatInstrumentMarketData(details: InstrumentDetails) {
+  const { price_clean, price_currency, accrued_int, accrued_int_currency, currency, loaded_at } =
+    details
+  return {
+    price: instrumentAmount(price_clean, price_currency === undefined ? currency : price_currency),
+    accruedInterest: instrumentAmount(
+      accrued_int,
+      accrued_int_currency === undefined ? currency : accrued_int_currency,
+    ),
+    loadedAt: loaded_at ? new Date(loaded_at).toLocaleString('ru-RU') : null,
+  }
 }
