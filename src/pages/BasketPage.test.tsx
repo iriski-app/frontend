@@ -7,9 +7,11 @@ import { getInstrumentDetails } from '../api/instruments'
 import { calculateRisk } from '../api/riskCalculations'
 import { getExplanation } from '../api/explanations'
 import { ApiError } from '../api/client'
+import { useMobileLayout } from '../hooks/useMobileLayout'
 
 vi.mock('../api/instruments', () => ({ getInstrumentDetails: vi.fn() }))
 vi.mock('../api/riskCalculations', () => ({ calculateRisk: vi.fn() }))
+vi.mock('../hooks/useMobileLayout', () => ({ useMobileLayout: vi.fn() }))
 vi.mock('../api/explanations', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/explanations')>()),
   getExplanation: vi.fn(),
@@ -19,6 +21,7 @@ const first = mockInstruments.RU000A100006
 const second = mockInstruments.RU000A0JX0J2
 
 beforeEach(() => {
+  vi.mocked(useMobileLayout).mockReturnValue(true)
   sessionStorage.clear()
   window.location.hash = '#basket'
   vi.mocked(getInstrumentDetails).mockImplementation(async (isin) => {
@@ -61,6 +64,97 @@ async function add(user: ReturnType<typeof userEvent.setup>, isin: string) {
 }
 
 describe('страница корзины', () => {
+  it.each([true, false])(
+    'сворачивает только пустой поиск при клике снаружи (мобильная версия: %s)',
+    async (mobile) => {
+      vi.mocked(useMobileLayout).mockReturnValue(mobile)
+      vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+      const user = userEvent.setup()
+      render(<App />)
+      await add(user, first.isin)
+      await add(user, second.isin)
+
+      const toggle = screen.getByRole('button', { name: 'Открыть поиск по ISIN' })
+      await user.click(toggle)
+      const search = screen.getByRole('searchbox', { name: 'Поиск по ISIN в корзине' })
+      await user.type(search, second.isin)
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.queryByRole('article', { name: first.name })).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: `Редактировать ${second.name}` }))
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      expect(search).toHaveValue(second.isin)
+      expect(screen.queryByRole('article', { name: first.name })).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+      expect(search).toHaveValue(second.isin)
+
+      await user.clear(search)
+      await user.click(screen.getByRole('heading', { name: 'Корзина' }))
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.getByRole('article', { name: first.name })).toBeVisible()
+    },
+  )
+
+  it('на десктопе показывает сделку перед характеристиками бумаги, а DV01 под ними', async () => {
+    vi.mocked(useMobileLayout).mockReturnValue(false)
+    const user = userEvent.setup()
+    render(<App />)
+    await add(user, first.isin)
+    const card = within(screen.getByRole('article', { name: first.name }))
+    const price = card.getByText('Цена бумаги')
+    expect(price).toBeVisible()
+    const deal = card.getByText('Покупка · 1 бумаг')
+    expect(deal.compareDocumentPosition(price) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(card.getByRole('button', { name: 'Обновить данные' })).toBeVisible()
+    expect(card.queryByText('Подробнее')).not.toBeInTheDocument()
+    expect(card.queryByText(/Мод\. дюрация:/)).not.toBeInTheDocument()
+
+    await user.click(card.getByRole('button', { name: `Редактировать ${first.name}` }))
+    const quantity = card.getByRole('textbox', { name: 'Количество бумаг' })
+    expect(quantity.compareDocumentPosition(price) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await user.click(card.getByRole('button', { name: 'Отмена' }))
+
+    await user.click(screen.getByRole('button', { name: 'Рассчитать' }))
+    const result = await card.findByText(/Результат:/)
+    expect(price.compareDocumentPosition(result) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('отменяет черновик при открытии или изменении поиска и сохраняет действующий итог', async () => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const user = userEvent.setup()
+    render(<App />)
+    await add(user, first.isin)
+    await user.click(screen.getByRole('button', { name: 'Рассчитать' }))
+    const total = await screen.findByText(/Итог:/)
+    const card = within(screen.getByRole('article', { name: first.name }))
+    const edit = () => user.click(card.getByRole('button', { name: `Редактировать ${first.name}` }))
+    const increase = () =>
+      user.click(card.getByRole('button', { name: `Увеличить количество для ${first.name}` }))
+
+    await edit()
+    await increase()
+    await user.click(screen.getByRole('button', { name: 'Открыть поиск по ISIN' }))
+    expect(card.getByText('Покупка · 1 бумаг')).toBeVisible()
+    expect(total).toBeVisible()
+
+    const search = screen.getByRole('searchbox', { name: 'Поиск по ISIN в корзине' })
+    await user.type(search, first.isin)
+    await edit()
+    expect(card.getByRole('textbox', { name: 'Количество бумаг' })).toHaveValue('1')
+    await increase()
+    await user.clear(search)
+    await user.type(search, second.isin)
+    await user.click(screen.getByRole('button', { name: 'Закрыть поиск' }))
+
+    const visibleCard = within(screen.getByRole('article', { name: first.name }))
+    expect(visibleCard.getByText('Покупка · 1 бумаг')).toBeVisible()
+    expect(visibleCard.queryByRole('button', { name: 'Сохранить' })).not.toBeInTheDocument()
+    await user.click(visibleCard.getByRole('button', { name: `Редактировать ${first.name}` }))
+    expect(visibleCard.getByRole('textbox', { name: 'Количество бумаг' })).toHaveValue('1')
+    await user.click(visibleCard.getByRole('button', { name: 'Сохранить' }))
+    expect(total).toBeVisible()
+  })
+
   it('включает estimate_possible, показывает ML/FX и сохраняет их после перезагрузки', async () => {
     const user = userEvent.setup()
     vi.mocked(getInstrumentDetails).mockResolvedValue({
@@ -97,25 +191,34 @@ describe('страница корзины', () => {
     })
     const view = render(<App />)
     await add(user, first.isin)
+    expect(screen.getByText('Мод. дюрация: нет данных')).toBeVisible()
+    expect(screen.getByText('Цена бумаги')).not.toBeVisible()
+    await user.click(screen.getByText('Подробнее'))
     expect(
       within(screen.getByText('Цена бумаги').parentElement!).getByText('1 000 USD'),
-    ).toBeInTheDocument()
-    expect(screen.getByText('15,5 RUB')).toBeInTheDocument()
+    ).toBeVisible()
+    expect(screen.getByText('15,5 RUB')).toBeVisible()
+    await user.click(screen.getByText('Подробнее'))
     await user.click(screen.getByRole('button', { name: 'Рассчитать' }))
     expect(await screen.findByText(/Итог:/)).toBeInTheDocument()
     expect(calculateRisk).toHaveBeenCalledWith(
       [{ isin: first.isin, side: 'buy', quantity: 1 }],
       false,
     )
-    expect(screen.getByText(/источник: Банк России/)).toBeInTheDocument()
-    expect(screen.getByText('Оценка требует проверки специалистом')).toBeInTheDocument()
+    expect(screen.getByText(/источник: Банк России/)).not.toBeVisible()
+    expect(screen.getByText('Оценка требует проверки специалистом')).toBeVisible()
+    expect(screen.getByText('Мод. дюрация: 2 · оценка ML')).toBeVisible()
+    await user.click(screen.getByText('Подробнее'))
+    expect(screen.getByText(/источник: Банк России/)).toBeVisible()
     expect(
       screen.queryByRole('button', { name: 'Рассчитать стресс-сценарий' }),
     ).not.toBeInTheDocument()
     view.unmount()
     render(<App />)
-    expect(screen.getByText(/модель v1/)).toBeInTheDocument()
-    expect(screen.getByText('Оценка по модели')).toBeInTheDocument()
+    expect(screen.getByText('Оценка требует проверки специалистом')).toBeVisible()
+    await user.click(screen.getByText('Подробнее'))
+    expect(screen.getByText(/модель v1/)).toBeVisible()
+    expect(screen.getByText('Оценка по модели')).toBeVisible()
   })
 
   it('показывает контекст отсутствующего FX и не оставляет успешный итог', async () => {
@@ -206,6 +309,7 @@ describe('страница корзины', () => {
     await waitFor(() => expect(screen.getByText(/Итог:/)).toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: 'Получить объяснение' }))
     await user.click(screen.getByRole('button', { name: `Редактировать ${first.name}` }))
+    await user.click(screen.getByRole('button', { name: `Увеличить количество для ${first.name}` }))
     await user.click(screen.getByRole('button', { name: 'Сохранить' }))
 
     resolveExplanation({
@@ -262,9 +366,18 @@ describe('страница корзины', () => {
     render(<App />)
     await add(user, first.isin)
     await add(user, second.isin)
+    const basket = screen.getByRole('main')
+    expect(basket).toHaveClass('basket-page--awaiting-result')
     expect(screen.getByText(/Расчёт недоступен: выпуклость/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Рассчитать' }))
     await waitFor(() => expect(screen.getByText(/Итог:/)).toBeInTheDocument())
+    expect(basket).not.toHaveClass('basket-page--awaiting-result')
+    expect(
+      screen
+        .getByRole('button', { name: 'Рассчитать' })
+        .compareDocumentPosition(screen.getByRole('heading', { name: 'Объяснение результата' })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
     expect(calculateRisk).toHaveBeenCalledWith(
       [{ isin: first.isin, side: 'buy', quantity: 1 }],
       true,
@@ -280,6 +393,7 @@ describe('страница корзины', () => {
     await user.type(editQuantity, '2')
     await user.click(screen.getByRole('button', { name: 'Сохранить' }))
     expect(screen.queryByText(/Итог:/)).not.toBeInTheDocument()
+    expect(basket).toHaveClass('basket-page--awaiting-result')
   })
 
   it('возвращает удалённую бумагу и игнорирует запоздавший расчёт', async () => {
@@ -360,7 +474,9 @@ describe('страница корзины', () => {
         false,
       ),
     )
-    expect(screen.getByText('Расчёт по данным от 2026-11-16')).toBeInTheDocument()
+    expect(screen.getByText('Расчёт по данным от 2026-11-16')).not.toBeVisible()
+    await user.click(screen.getByText('Подробнее'))
+    expect(screen.getByText('Расчёт по данным от 2026-11-16')).toBeVisible()
     expect(screen.queryByText(/Дата данных расчёта/)).not.toBeInTheDocument()
   })
 

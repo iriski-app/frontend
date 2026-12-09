@@ -29,6 +29,7 @@ export function useBasket() {
   }, [state])
 
   function update(next: BasketState) {
+    if (next === stateRef.current) return
     stateRef.current = next
     setState(next)
     version.current += 1

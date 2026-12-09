@@ -15,13 +15,13 @@ type State =
 function errorMessage(error: unknown): string {
   if (error instanceof StressError) {
     if (error.code === 'timeout') return 'Время ожидания истекло. Попробуйте ещё раз'
-    if (error.code === 'invalid_shift') return 'Укажите сдвиг от −200 до +200 bp'
+    if (error.code === 'invalid_shift') return 'Укажите сдвиг от −200 до +200 б. п.'
     return 'Ответ сценария не соответствует исходному расчёту. Повторите запрос'
   }
   if (error instanceof ApiError) {
     if (error.code === 'calculation_not_found')
       return 'Сохранённый расчёт не найден. Рассчитайте риск заново'
-    if (error.code === 'invalid_shift') return 'Укажите сдвиг от −200 до +200 bp'
+    if (error.code === 'invalid_shift') return 'Укажите сдвиг от −200 до +200 б. п.'
     if (error.code === 'invalid_calculation')
       return 'В сохранённом расчёте недостаточно данных для сценария. Рассчитайте риск заново'
     if (error.status === 404) return 'Сервис стресс-сценариев пока недоступен'
@@ -79,10 +79,10 @@ export default function StressScenario({ calculation }: { calculation: RiskCalcu
   return (
     <section className="stress-scenario" aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`}>Стресс-сценарий</h3>
-      <p>Как изменится стоимость сделки при сдвиге доходности? 100 bp = 1 процентный пункт.</p>
+      <p>Как изменится стоимость сделки при сдвиге доходности? 100 б. п. = 1 процентный пункт.</p>
       <form onSubmit={submit} noValidate>
         <div className="deal-form__input-row deal-form__input-row--quantity">
-          <label htmlFor={`${id}-number`}>Сдвиг доходности, bp:</label>
+          <label htmlFor={`${id}-number`}>Сдвиг доходности, б. п.:</label>
           <div className="deal-form__stepper">
             <button
               type="button"
@@ -123,8 +123,8 @@ export default function StressScenario({ calculation }: { calculation: RiskCalcu
         </div>
         <p id={`${id}-hint`}>
           {valid
-            ? 'Диапазон от −200 до +200 bp. Отрицательный сдвиг — снижение доходности, положительный — рост.'
-            : 'Укажите число от −200 до +200 bp.'}
+            ? 'Диапазон от −200 до +200 б. п. Отрицательный сдвиг — снижение доходности, положительный — рост.'
+            : 'Укажите число от −200 до +200 б. п.'}
         </p>
         <button
           className="home-page__calculate-button"
@@ -144,7 +144,7 @@ export default function StressScenario({ calculation }: { calculation: RiskCalcu
         <div className="stress-scenario__result" role="status">
           <p>
             Изменение стоимости при {state.result.shift_bp > 0 ? '+' : ''}
-            {state.result.shift_bp} bp
+            {state.result.shift_bp} б. п.
           </p>
           <strong>
             {new Intl.NumberFormat('ru-RU', {

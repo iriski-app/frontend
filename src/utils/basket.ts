@@ -44,6 +44,10 @@ export function editItem(
   id: string,
   change: Pick<Deal, 'side' | 'quantity'>,
 ): BasketState {
+  const item = state.items.find((item) => item.id === id)
+  if (!item || (item.deal.side === change.side && item.deal.quantity === change.quantity)) {
+    return state
+  }
   return {
     items: state.items.map((item) =>
       item.id === id ? { ...item, deal: { ...item.deal, ...change }, positionResult: null } : item,
@@ -68,7 +72,8 @@ export function applyCalculation(
   includedIds: string[],
   response: RiskCalculationResponse,
 ): BasketState {
-  const included = state.items.filter((item) => includedIds.includes(item.id))
+  const includedIdSet = new Set(includedIds)
+  const included = state.items.filter((item) => includedIdSet.has(item.id))
   if (
     response.status !== 'success' ||
     response.positions.length !== included.length ||
@@ -95,7 +100,7 @@ export function applyCalculation(
   return {
     items: state.items.map((item) => ({
       ...item,
-      positionResult: includedIds.includes(item.id) ? positions.get(item.instrument.id)! : null,
+      positionResult: includedIdSet.has(item.id) ? positions.get(item.instrument.id)! : null,
     })),
     total: {
       value: response.total_dv01_rub,

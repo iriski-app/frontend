@@ -4,6 +4,7 @@ import Header from '../components/layout/Header'
 import DealForm from '../components/deal/DealForm'
 import InstrumentInfo from '../components/instrument/InstrumentInfo'
 import RiskResult from '../components/risk/RiskResult'
+import { useMobileLayout } from '../hooks/useMobileLayout'
 
 import { getInstrumentDetails } from '../api/instruments'
 import { calculateRisk } from '../api/riskCalculations'
@@ -58,6 +59,7 @@ function readHomeState(): { instrument: InstrumentState; calculation: Calculatio
 }
 
 function HomePage({ basketCount, onOpenBasket, onAdd }: HomePageProps) {
+  const mobile = useMobileLayout()
   const [saved] = useState(readHomeState)
   const [instrumentState, setInstrumentState] = useState<InstrumentState>(saved.instrument)
 
@@ -166,6 +168,10 @@ function HomePage({ basketCount, onOpenBasket, onAdd }: HomePageProps) {
 
   const isInstrumentReady =
     instrumentState.status === 'success' && canCalculateInstrument(instrumentState.details)
+  const instrumentInfo =
+    instrumentState.status === 'success' ? (
+      <InstrumentInfo details={instrumentState.details} />
+    ) : null
 
   function handleAdd(deal: Deal) {
     if (instrumentState.status !== 'success') return
@@ -220,9 +226,7 @@ function HomePage({ basketCount, onOpenBasket, onAdd }: HomePageProps) {
               <p role="alert">Не удалось загрузить данные облигации. Попробуйте ещё раз</p>
             )}
 
-            {instrumentState.status === 'success' && (
-              <InstrumentInfo details={instrumentState.details} />
-            )}
+            {!mobile && instrumentInfo}
 
             <div className="home-page__deal-actions">
               <button
@@ -235,6 +239,8 @@ function HomePage({ basketCount, onOpenBasket, onAdd }: HomePageProps) {
               </button>
             </div>
           </section>
+
+          {mobile && <hr className="home-page__divider" />}
 
           <section
             className="home-page__panel home-page__panel--risk"
@@ -268,6 +274,9 @@ function HomePage({ basketCount, onOpenBasket, onAdd }: HomePageProps) {
               </>
             )}
           </section>
+          {mobile && instrumentInfo && (
+            <div className="home-page__panel home-page__instrument">{instrumentInfo}</div>
+          )}
         </div>
       </main>
     </>
