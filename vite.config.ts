@@ -4,11 +4,13 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react()],
-  
   server: {
     host: '0.0.0.0',
-    port: 8000,
+    port: 3000,
     strictPort: true,
+    proxy: {
+      '/api': 'http://127.0.0.1:8000',
+    },
   },
 
   test: {
